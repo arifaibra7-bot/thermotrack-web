@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThermoTrack — IoT Temperature Monitoring</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js untuk Grafik Rekap Suhu -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- TAHAP 1: HALAMAN LOGIN GOOGLE -->
+  <section id="login-screen" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-logo-dark">
+        <span class="icon-box">🌡️</span>
+        <div>
+          <h2>ThermoTrack</h2>
+          <p>IoT Temperature Monitoring</p>
+        </div>
+      </div>
+      <h3>Masuk ke Sistem</h3>
+      <p class="subtitle">Silakan login menggunakan akun Google operator medis sebelum menghubungkan perangkat.</p>
+      <button id="btn-google-login" class="btn-google">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" />
+        Masuk dengan Google
+      </button>
+      <p id="login-error" class="error-text"></p>
+    </div>
+  </section>
+
+  <!-- TAHAP 2: HALAMAN INPUT DEVICE ID -->
+  <section id="device-screen" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="user-pill">
+        <img id="pair-user-photo" src="" alt="User" />
+        <span id="pair-user-name">Operator Medis</span>
+      </div>
+      <h3>Hubungkan Perangkat</h3>
+      <p class="subtitle">Masukkan <strong>Device ID</strong> yang tertera pada alat Thermogun ESP32 Anda (contoh: <code>THM-001</code>).</p>
+      <form id="device-form">
+        <input type="text" id="input-device-id" placeholder="Masukkan Device ID (misal: THM-001)" required />
+        <button type="submit" class="btn-primary full-width">Hubungkan Perangkat</button>
+      </form>
+      <p id="device-error" class="error-text"></p>
+      <button id="btn-logout-early" class="btn-link">Ganti Akun Google</button>
+    </div>
+  </section>
+
+  <!-- TAHAP 3: DASHBOARD UTAMA THERMOTRACK -->
+  <div id="dashboard-screen" class="app-layout hidden">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-icon">🌡️</div>
+        <div>
+          <h1>ThermoTrack</h1>
+          <span>IoT Temperature Monitoring</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" data-tab="dashboard">🏠 Dashboard</a>
+        <a href="#riwayat-section" class="nav-item">🕒 Riwayat Data</a>
+        <a href="#ringkasan-section" class="nav-item">📊 Laporan & Rekap</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="shield-badge">➕</div>
+        <p><strong>Smart Healthcare</strong><br/>Better Tomorrow</p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div>
+          <span id="connection-badge" class="badge-connected">● Perangkat Terhubung</span>
+          <h2>Selamat Datang, <span id="user-display-name">Operator</span></h2>
+          <p class="topbar-sub">Pantau hasil pengukuran Thermogun Anda secara real-time.</p>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="device-chip" id="btn-switch-device" title="Klik untuk ganti perangkat">
+            <div>
+              <small>ID Perangkat</small>
+              <strong id="active-device-label">THM-001</strong>
+            </div>
+            <span id="device-status-pill" class="status-online">● Online</span>
+          </div>
+
+          <div class="user-profile">
+            <img id="user-photo" src="" alt="User" />
+            <div>
+              <strong id="user-name-top">User</strong>
+              <small>Operator Medis</small>
+            </div>
+          </div>
+
+          <button id="btn-logout" class="btn-logout">🚪 Logout</button>
+        </div>
+      </header>
+
+      <!-- 4 Kartu Metrik Utama -->
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-icon blue">🌡️</div>
+          <div class="metric-info">
+            <span class="metric-label">Suhu Terakhir</span>
+            <div class="metric-value-row">
+              <strong id="val-suhu">-- °C</strong>
+              <span id="badge-suhu" class="pill green">Normal</span>
+            </div>
+            <small id="val-waktu">Menunggu data...</small>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon purple">📡</div>
+          <div class="metric-info">
+            <span class="metric-label">Jarak Sensor</span>
+            <div class="metric-value-row">
+              <strong id="val-jarak">-- cm</strong>
+              <span id="badge-jarak" class="pill blue">Aman</span>
+            </div>
+            <small>Rentang ideal: 3.0 - 7.0 cm</small>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon green">✅</div>
+          <div class="metric-info">
+            <span class="metric-label">Total Pengukuran</span>
+            <div class="metric-value-row">
+              <strong id="val-total">0 Data</strong>
+            </div>
+            <small>Seluruh rekaman tersimpan</small>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon indigo">📅</div>
+          <div class="metric-info">
+            <span class="metric-label">Periode Hari Ini</span>
+            <div class="metric-value-row">
+              <strong id="val-hari-ini">0 Data</strong>
+            </div>
+            <small id="today-date-label">-</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grafik Rekap Suhu & Ringkasan Data -->
+      <section class="middle-grid" id="ringkasan-section">
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>📈 Grafik Rekap Suhu</h3>
+            <div class="filter-group">
+              <button class="filter-btn active" data-range="today">Hari Ini</button>
+              <button class="filter-btn" data-range="7days">7 Hari</button>
+              <button class="filter-btn" data-range="30days">30 Hari</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="tempChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card summary-card">
+          <div class="card-header">
+            <h3>📄 Ringkasan Data</h3>
+            <span class="date-tag" id="summary-date">-</span>
+          </div>
+          <ul class="summary-list">
+            <li><span>🌡️ Rata-rata Suhu</span><strong id="sum-avg">-- °C</strong></li>
+            <li><span>⬆️ Suhu Tertinggi</span><strong id="sum-max">-- °C</strong></li>
+            <li><span>⬇️ Suhu Terendah</span><strong id="sum-min">-- °C</strong></li>
+            <li><span>📊 Total Pengukuran</span><strong id="sum-count">0 Data</strong></li>
+          </ul>
+          <button id="btn-print-pdf" class="btn-primary full-width">🖨️ Cetak Laporan PDF</button>
+        </div>
+      </section>
+
+      <!-- Tabel Data Pengukuran Terakhir & Status Sistem -->
+      <section class="bottom-grid" id="riwayat-section">
+        <div class="card table-card">
+          <div class="card-header">
+            <h3>📋 Data Pengukuran Terakhir</h3>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Tanggal</th>
+                  <th>Waktu</th>
+                  <th>Suhu (°C)</th>
+                  <th>Jarak (cm)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr><td colspan="6" class="empty-row">Belum ada data pengukuran. Tekan tombol SAVE pada alat.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card system-card">
+          <div class="system-illustration">🌡️✅</div>
+          <h4>Sistem Berjalan Normal</h4>
+          <p id="system-note">Perangkat siap menerima data saat tombol SAVE ditekan.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
